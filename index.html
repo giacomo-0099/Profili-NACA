@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NACA 4-Digit Airfoil Generator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Barlow+Condensed:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg:         #f0f1f3;
+    --surface:    #ffffff;
+    --surface2:   #f7f8fa;
+    --border:     #d4d8de;
+    --border2:    #e8eaed;
+    --ink:        #111214;
+    --ink2:       #3a3d42;
+    --muted:      #868c96;
+    --faint:      #c2c7cf;
+    --upper:      #1a1a1a;
+    --lower:      #767b84;
+    --camber:     #9aa0aa;
+    --accent:     #1a1a1a;
+    --mono:       'DM Mono', monospace;
+    --cond:       'Barlow Condensed', sans-serif;
+    --r:          10px;
+    --r-sm:       6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 36px 20px 56px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    width: 100%;
+    max-width: 940px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* wing silhouette icon */
+  .wing-icon {
+    width: 38px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .header-title {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  header h1 {
+    font-family: var(--cond);
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+
+  .header-sub {
+    font-family: var(--mono);
+    font-size: 0.58rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  #naca-label {
+    font-family: var(--cond);
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.06em;
+    line-height: 1;
+  }
+
+  /* thin separator line */
+  .header-divider {
+    width: 100%;
+    max-width: 940px;
+    height: 1px;
+    background: var(--border);
+    margin-bottom: 28px;
+  }
+
+  /* ── LAYOUT ── */
+  .main {
+    width: 100%;
+    max-width: 940px;
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 20px;
+  }
+
+  /* ── CONTROLS ── */
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .controls-label {
+    font-family: var(--cond);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border2);
+    margin-bottom: 4px;
+  }
+
+  .param-block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 14px 16px 12px;
+  }
+
+  .param-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 2px;
+  }
+
+  .param-sym {
+    font-family: var(--cond);
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+  }
+
+  .param-value {
+    font-family: var(--cond);
+    font-size: 1.8rem;
+    font-weight: 300;
+    color: var(--ink2);
+    line-height: 1;
+  }
+
+  .param-name {
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+
+  /* track */
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+    margin-bottom: 4px;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+    border: none;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover {
+    transform: scale(1.25);
+    box-shadow: 0 0 0 4px rgba(0,0,0,0.08);
+  }
+  input[type=range]::-webkit-slider-thumb:active {
+    transform: scale(1.1);
+  }
+
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.56rem;
+    color: var(--faint);
+    letter-spacing: 0.05em;
+  }
+
+  /* ── VIZ PANEL ── */
+  .viz-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .svg-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px 20px 14px;
+  }
+
+  #airfoil-svg {
+    width: 100%;
+    display: block;
+  }
+
+  .svg-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 10px;
+    border-top: 1px solid var(--border2);
+    margin-top: 10px;
+  }
+
+  .svg-legend {
+    display: flex;
+    gap: 18px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .legend-dash {
+    width: 14px; height: 2px;
+    border-radius: 1px;
+  }
+  .legend-dash.dashed {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--camber) 0, var(--camber) 4px,
+      transparent 4px, transparent 7px
+    );
+  }
+
+  .svg-badge {
+    font-family: var(--cond);
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* ── TABLE ── */
+  .table-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    overflow: hidden;
+  }
+
+  .table-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 11px 16px;
+    border-bottom: 1px solid var(--border2);
+  }
+
+  .table-title {
+    font-family: var(--cond);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  #copy-btn {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    color: var(--ink);
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 4px 12px;
+    cursor: pointer;
+    letter-spacing: 0.06em;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  #copy-btn:hover {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.7rem;
+  }
+  thead th {
+    padding: 7px 12px;
+    text-align: right;
+    color: var(--muted);
+    font-size: 0.58rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 400;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border2);
+  }
+  thead th:first-child { text-align: left; }
+
+  tbody tr { border-bottom: 1px solid var(--border2); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+
+  tbody td {
+    padding: 5px 12px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink2);
+  }
+  tbody td:first-child { text-align: left; color: var(--faint); }
+  tbody td.upper { color: var(--upper); font-weight: 500; }
+  tbody td.lower { color: var(--lower); }
+
+  /* ── FOOTER ── */
+  footer {
+    margin-top: 28px;
+    font-size: 0.58rem;
+    color: var(--faint);
+    letter-spacing: 0.1em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  /* ── FADE-IN ── */
+  .main, header { animation: fadeUp 0.4s ease both; }
+  header { animation-delay: 0s; }
+  .main  { animation-delay: 0.08s; }
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(10px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  @media (max-width: 660px) {
+    .main { grid-template-columns: 1fr; }
+    #naca-label { font-size: 1.7rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <!-- inline SVG wing icon -->
+    <svg class="wing-icon" viewBox="0 0 76 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 36 C12 28, 28 14, 74 10 L74 14 C30 20, 16 34, 6 40 Z" fill="#1a1a1a"/>
+      <path d="M2 36 C12 34, 28 32, 74 14 L74 16 C30 34, 14 38, 6 40 Z" fill="#868c96"/>
+    </svg>
+    <div class="header-title">
+      <h1>NACA 4-Digit Airfoil</h1>
+      <span class="header-sub">Profile Generator · TN-824</span>
+    </div>
+  </div>
+  <div id="naca-label">NACA 2412</div>
+</header>
+
+<div class="header-divider"></div>
+
+<div class="main">
+
+  <!-- ── CONTROLS ── -->
+  <div class="controls">
+    <div class="controls-label">Parameters</div>
+
+    <div class="param-block">
+      <div class="param-top">
+        <span class="param-sym">m</span>
+        <span class="param-value" id="val-m">2</span>
+      </div>
+      <div class="param-name">Max camber — % corda</div>
+      <input type="range" id="sl-m" min="0" max="9" step="1" value="2">
+      <div class="range-labels"><span>0</span><span>9</span></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-top">
+        <span class="param-sym">p</span>
+        <span class="param-value" id="val-p">4</span>
+      </div>
+      <div class="param-name">Posizione camber — decimi</div>
+      <input type="range" id="sl-p" min="1" max="9" step="1" value="4">
+      <div class="range-labels"><span>1</span><span>9</span></div>
+    </div>
+
+    <div class="param-block">
+      <div class="param-top">
+        <span class="param-sym">t</span>
+        <span class="param-value" id="val-t">12</span>
+      </div>
+      <div class="param-name">Spessore massimo — % corda</div>
+      <input type="range" id="sl-t" min="1" max="40" step="1" value="12">
+      <div class="range-labels"><span>1</span><span>40</span></div>
+    </div>
+  </div>
+
+  <!-- ── VISUALIZATION + TABLE ── -->
+  <div class="viz-panel">
+
+    <div class="svg-wrapper">
+      <svg id="airfoil-svg" viewBox="0 0 660 210" xmlns="http://www.w3.org/2000/svg">
+        <g id="grid-lines"></g>
+        <path id="path-fill"   fill="rgba(0,0,0,0.035)" stroke="none"/>
+        <path id="path-chord"  fill="none" stroke="#d4d8de" stroke-width="0.8" stroke-dasharray="5 5"/>
+        <path id="path-camber" fill="none" stroke="#aab0bb" stroke-width="1.2" stroke-dasharray="6 4"/>
+        <path id="path-lower"  fill="none" stroke="#868c96" stroke-width="2" stroke-linejoin="round"/>
+        <path id="path-upper"  fill="none" stroke="#1a1a1a" stroke-width="2.4" stroke-linejoin="round"/>
+      </svg>
+      <div class="svg-footer">
+        <div class="svg-legend">
+          <div class="legend-item">
+            <div class="legend-dash" style="background:#1a1a1a"></div>Sup. sup.
+          </div>
+          <div class="legend-item">
+            <div class="legend-dash" style="background:#868c96"></div>Sup. inf.
+          </div>
+          <div class="legend-item">
+            <div class="legend-dash dashed"></div>Camber
+          </div>
+        </div>
+        <span class="svg-badge">x/c · y/c</span>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <div class="table-header">
+        <span class="table-title">Coordinate — 21 stazioni</span>
+        <button id="copy-btn">Copia CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>x/c</th>
+            <th>y_sup</th>
+            <th>y_inf</th>
+            <th>y_camber</th>
+          </tr>
+        </thead>
+        <tbody id="coord-table"></tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<footer>NACA TN-824 &nbsp;·&nbsp; Nessuna libreria esterna &nbsp;·&nbsp; Single-file HTML</footer>
+
+<script>
+// ─── NACA 4-DIGIT EQUATIONS ─────────────────────────────────────────────────
+
+function yt(x, t) {
+  const tc = t / 100;
+  return (tc / 0.20) * (
+     0.2969 * Math.sqrt(x)
+   - 0.1260 * x
+   - 0.3516 * x * x
+   + 0.2843 * x * x * x
+   - 0.1015 * x * x * x * x
+  );
+}
+
+function camber(x, m, p) {
+  const mc = m / 100, pc = p / 10;
+  if (mc === 0 || pc === 0) return { yc: 0, dycdx: 0 };
+  if (x <= pc) {
+    return {
+      yc:    (mc / (pc * pc)) * (2 * pc * x - x * x),
+      dycdx: (2 * mc / (pc * pc)) * (pc - x)
+    };
+  } else {
+    return {
+      yc:    (mc / ((1-pc)*(1-pc))) * (1 - 2*pc + 2*pc*x - x*x),
+      dycdx: (2 * mc / ((1-pc)*(1-pc))) * (pc - x)
+    };
+  }
+}
+
+function surfacePoints(x, m, p, t) {
+  const { yc, dycdx } = camber(x, m, p);
+  const th = Math.atan(dycdx);
+  const ytv = yt(x, t);
+  return {
+    xu: x - ytv * Math.sin(th),
+    yu: yc + ytv * Math.cos(th),
+    xl: x + ytv * Math.sin(th),
+    yl: yc - ytv * Math.cos(th),
+    yc
+  };
+}
+
+function cosineStations(n) {
+  const xs = [];
+  for (let i = 0; i < n; i++)
+    xs.push(0.5 * (1 - Math.cos(Math.PI * i / (n - 1))));
+  return xs;
+}
+
+const STATIONS = cosineStations(21);
+
+// ─── SVG ────────────────────────────────────────────────────────────────────
+const SVG_W = 660, SVG_H = 210;
+const PAD_L = 28, PAD_R = 28, SVG_MID = SVG_H / 2;
+const CHORD_W = SVG_W - PAD_L - PAD_R;
+
+function toSVG(xn, yn) {
+  return [PAD_L + xn * CHORD_W, SVG_MID - yn * CHORD_W];
+}
+
+function buildPath(pts) {
+  return pts.map((p,i) =>
+    (i===0 ? `M` : `L`) + p[0].toFixed(2) + ',' + p[1].toFixed(2)
+  ).join(' ');
+}
+
+function drawGrid() {
+  const g = document.getElementById('grid-lines');
+  g.innerHTML = '';
+  const PAD_V = 32;
+  for (let i = 0; i <= 10; i++) {
+    const x = PAD_L + i * CHORD_W / 10;
+    const ln = document.createElementNS('http://www.w3.org/2000/svg','line');
+    ln.setAttribute('x1',x); ln.setAttribute('x2',x);
+    ln.setAttribute('y1',PAD_V); ln.setAttribute('y2',SVG_H-PAD_V);
+    ln.setAttribute('stroke','#e4e6ea'); ln.setAttribute('stroke-width','0.6');
+    g.appendChild(ln);
+  }
+  // axis labels
+  for (let i = 0; i <= 10; i++) {
+    const x = PAD_L + i * CHORD_W / 10;
+    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+    txt.setAttribute('x', x);
+    txt.setAttribute('y', SVG_H - 10);
+    txt.setAttribute('text-anchor','middle');
+    txt.setAttribute('font-size','8');
+    txt.setAttribute('font-family','DM Mono, monospace');
+    txt.setAttribute('fill','#c2c7cf');
+    txt.textContent = (i/10).toFixed(1);
+    g.appendChild(txt);
+  }
+}
+
+function update() {
+  const m = +document.getElementById('sl-m').value;
+  const p = +document.getElementById('sl-p').value;
+  const t = +document.getElementById('sl-t').value;
+
+  document.getElementById('val-m').textContent = m;
+  document.getElementById('val-p').textContent = p;
+  document.getElementById('val-t').textContent = t;
+  document.getElementById('naca-label').textContent =
+    `NACA ${m}${p}${String(t).padStart(2,'0')}`;
+
+  const dense = cosineStations(200);
+  const upper  = dense.map(x => { const r=surfacePoints(x,m,p,t); return toSVG(r.xu,r.yu); });
+  const lower  = dense.map(x => { const r=surfacePoints(x,m,p,t); return toSVG(r.xl,r.yl); });
+  const camberP= dense.map(x => { const r=surfacePoints(x,m,p,t); return toSVG(x,r.yc); });
+  const fillPts= [...upper, ...[...lower].reverse()];
+
+  document.getElementById('path-upper') .setAttribute('d', buildPath(upper));
+  document.getElementById('path-lower') .setAttribute('d', buildPath(lower));
+  document.getElementById('path-camber').setAttribute('d', buildPath(camberP));
+  document.getElementById('path-chord') .setAttribute('d',
+    `M${PAD_L},${SVG_MID} L${SVG_W-PAD_R},${SVG_MID}`);
+  document.getElementById('path-fill')  .setAttribute('d', buildPath(fillPts)+' Z');
+
+  // table
+  const tbody = document.getElementById('coord-table');
+  tbody.innerHTML = '';
+  STATIONS.forEach((x, i) => {
+    const r = surfacePoints(x, m, p, t);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${String(i+1).padStart(2,'0')}</td>
+      <td>${x.toFixed(4)}</td>
+      <td class="upper">${r.yu.toFixed(5)}</td>
+      <td class="lower">${r.yl.toFixed(5)}</td>
+      <td>${r.yc.toFixed(5)}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById('copy-btn').addEventListener('click', () => {
+  const m = +document.getElementById('sl-m').value;
+  const p = +document.getElementById('sl-p').value;
+  const t = +document.getElementById('sl-t').value;
+  const header = `# NACA ${m}${p}${String(t).padStart(2,'0')}\nx/c,y_sup,y_inf,y_camber\n`;
+  const rows = STATIONS.map(x => {
+    const r = surfacePoints(x,m,p,t);
+    return `${x.toFixed(4)},${r.yu.toFixed(5)},${r.yl.toFixed(5)},${r.yc.toFixed(5)}`;
+  }).join('\n');
+  navigator.clipboard.writeText(header + rows).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✓ Copiato';
+    setTimeout(() => { btn.textContent = 'Copia CSV'; }, 1800);
+  });
+});
+
+['sl-m','sl-p','sl-t'].forEach(id =>
+  document.getElementById(id).addEventListener('input', update)
+);
+
+drawGrid();
+update();
+</script>
+</body>
+</html>
